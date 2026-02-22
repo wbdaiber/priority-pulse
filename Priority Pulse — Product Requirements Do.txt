@@ -1,0 +1,90 @@
+Priority Pulse — Product Requirements Document (MVP)
+1. Product Vision
+A single-screen app where users define up to 10 priorities across five time horizons (Day, Week, Month, Quarter, Year), rank them via drag-and-drop, check them off as completed, and receive recurring push notifications that resurface those priorities at configurable intervals. An end-of-day reflection prompt closes the loop on what was actually accomplished.
+
+2. MVP Feature Set
+2.1 Priority Entry
+AttributeDetailInput methodText field with inline add (tap to add, enter to confirm)LimitUp to 10 items per time horizon (no minimum)Time horizonsDay, Week, Month, Quarter, Year (tabbed or swipeable)EditingTap any item to edit text; swipe-left to deleteNotesExpandable note field per priority (tap chevron to expand/collapse); supports free-form textEmpty stateCoach-mark prompting: "What are the most important things you could do today?"
+2.2 Drag-and-Drop Ranking
+AttributeDetailInteractionLong-press to grab; drag to reorderVisual feedbackLifted card with shadow + insertion indicator lineNumberingAuto-numbered 1–N; updates live on reorderPersistenceOrder saved on drop (optimistic local save)
+2.3 Completion Tracking
+AttributeDetailInteractionTap checkbox on any priority card to mark completeVisual feedbackStrikethrough text + muted color; card slides to bottom of listUndo"Undo" toast for 5 seconds after marking completeHistoryCompleted items logged with timestamp; viewable in a "Completed" tab per horizonStatsSimple completion summary: X of Y completed this day/week/month/quarter/yearRolloverIncomplete Day priorities surface a prompt at midnight: "Carry forward or drop?"
+2.4 Reminder / Alert System
+AttributeDetailDefault cadenceDay priorities: every 2 hours · Week: daily at 8 AM · Month: every Monday at 9 AM · Quarter: 1st of each month · Year: 1st of each quarterNotification contentShows the #1 priority for that horizon with a peek at #2–3 (expandable)User-configurableFrequency (e.g., every 1/2/4 hrs), quiet hours, per-horizon toggle on/offSnoozeTap notification to snooze 30 min or dismissDeep linkTapping the notification opens directly to that time horizon's list
+2.5 End-of-Day Reflection Prompt
+AttributeDetailTriggerPush notification at a user-set time (default: 8 PM)Prompt flow(1) Show Day list with completion states → (2) Ask: "Which priorities did you act on today?" (auto-checked from completions, editable) → (3) Optional free-text reflection note → (4) Prompt to review/set tomorrow's prioritiesData capturedCompletion rate, reflection text, timestampSkippableUser can dismiss or snooze to tomorrow
+2.6 UI / Navigation
+ElementDetailPrimary viewSingle screen with 5 horizontal tabs (Day · Week · Month · Quarter · Year)Card designEach priority is a card showing: checkbox, rank number, text, note indicator icon, drag handleCompleted tabPer-horizon view of completed items with timestampsTop barApp title + settings gear iconSettings screenReminder cadence per horizon, reflection time, quiet hours, theme toggle (light/dark), data exportOnboarding3-screen walkthrough: (1) Enter priorities, (2) Drag to rank, (3) Get reminded
+
+3. User Flows
+Flow A — First Launch
+Onboarding → Select first time horizon (default: Day)
+→ Enter priorities (up to 10) → Drag to rank
+→ System schedules reminders → Home screen
+Flow B — Receiving a Reminder
+Push notification: "🔴 #1 Today: Close the Jensen proposal"
+→ Tap → App opens to Day tab → User reviews / reorders / checks off → Dismiss
+Flow C — Weekly Review (Prompted)
+Monday 9 AM notification: "New week — review your priorities for the week"
+→ Tap → Week tab → User updates items + reorders → Save
+Flow D — End-of-Day Reflection
+8 PM notification: "How did today go? Reflect on your priorities."
+→ Tap → Reflection screen shows Day list with completion states
+→ User confirms/adjusts what was acted on → Adds optional reflection note
+→ Prompted: "Set up tomorrow?" → Day tab for next day → Save
+
+4. Data Model (Simplified)
+User
+├── id
+├── settings: { quiet_hours, reflection_time, theme }
+│
+├── Horizons[] ── one per: day | week | month | quarter | year
+│   ├── horizon_type
+│   ├── reminder_cadence: { interval, enabled, last_sent }
+│   │
+│   └── Priorities[] (max 10, ordered)
+│       ├── rank (1–N)
+│       ├── text
+│       ├── note (optional free-text)
+│       ├── completed: boolean
+│       ├── completed_at: timestamp | null
+│       ├── created_at
+│       └── updated_at
+│
+├── Reflections[]
+│   ├── date
+│   ├── completion_rate
+│   ├── reflection_text (optional)
+│   └── priorities_snapshot[] (copy of day's list + completion states)
+
+5. Technical Recommendations (MVP)
+LayerRecommendationRationalePlatformReact Native (Expo managed workflow)Single codebase for iOS + AndroidState managementZustandLightweight, minimal boilerplateDrag-and-dropreact-native-draggable-flatlistPurpose-built for reorderable lists in RNLocal storageSQLite via expo-sqliteSupports relational queries needed for completion history, reflection lookups, and future analytics — significantly more capable than key-value stores (MMKV/AsyncStorage) for querying historical dataNotificationsexpo-notificationsHandles local scheduled notifications; no server needed for MVPBackend (post-MVP)Supabase or Firebase for sync + authBoth have mature RN SDKs
+Architecture Note: Repository Pattern
+All data access should be abstracted behind a repository layer (e.g., PriorityRepository, ReflectionRepository) rather than calling SQLite directly from components or stores. This provides two benefits:
+
+Future-proofing for cloud sync — when adding Supabase/Firebase later, only the repository internals change; no component or store code needs to be touched.
+Testability — repositories can be swapped for in-memory mocks during development and testing.
+
+Components → Zustand stores → Repository interface → SQLite (MVP)
+                                                   → Supabase (post-MVP)
+Known Limitation: Home Screen Widgets
+The Focus Mode roadmap item (displaying #1 priority as a persistent home/lock screen widget) requires native code on both platforms — iOS WidgetKit (Swift) and Android widget APIs. React Native does not support this out of the box. This would require either ejecting from Expo managed workflow or using expo-dev-client with custom native modules. Plan for this as a standalone effort if/when Focus Mode is prioritized.
+
+6. Scope Boundaries (What MVP Does NOT Include)
+
+No user accounts or cloud sync (local-only)
+No collaboration or sharing
+No AI-generated priority suggestions
+No integrations (calendar, task managers)
+No analytics dashboard beyond simple completion stats
+No sub-tasks within priorities
+
+
+7. Future Roadmap (Post-MVP)
+
+Cloud sync + accounts — cross-device access (repository pattern makes this a clean swap)
+Weekly review ritual — guided reflection prompting users to cascade Year → Quarter → Month → Week → Day
+Completion analytics — historical trends, streaks, heatmaps (SQLite already captures the data needed)
+Focus mode — display #1 priority as a persistent widget / lock-screen widget (requires native modules)
+AI coach — suggest whether priorities across horizons are aligned
+Integrations — Google Calendar, Apple Reminders, Todoist, Notion

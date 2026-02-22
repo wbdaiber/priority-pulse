@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "priority-pulse-temp",
-    "slug": "priority-pulse-temp",
+    "name": "Priority Pulse",
+    "slug": "priority-pulse",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
